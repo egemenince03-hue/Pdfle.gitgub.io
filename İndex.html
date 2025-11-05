@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PDFle — Hızlı PDF Dönüştürücü</title>
+  <meta name="description" content="PDFle — Resimlerden PDF oluşturma ve PDFleri birleştirme. Tüm işlem tarayıcıda; dosyalar cihazınızdan dışarı çıkmaz." />
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#ffffff; --accent:#0b63ff; --muted:#6b7280;
+      --danger:#ff5a5f; --success:#28a745;
+      --radius:12px; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#0f172a}
+    .wrap{max-width:980px;margin:30px auto;padding:22px;background:var(--card);border-radius:var(--radius);box-shadow:0 8px 30px rgba(2,6,23,.06)}
+    header{display:flex;align-items:center;gap:14px}
+    .logo{
+      width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#4b8bff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px;
+      box-shadow:0 6px 20px rgba(11,99,255,.12)
+    }
+    h1{margin:0;font-size:20px}
+    p.lead{margin:6px 0 0;color:var(--muted);font-size:14px}
+    .grid{display:grid;grid-template-columns:1fr 340px;gap:18px;margin-top:18px}
+    .box{padding:14px;border-radius:10px;background:#fbfdff;border:1px solid #eef4ff}
+    #dropZone{border:2px dashed #e6eefc;padding:18px;text-align:center;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfcff)}
+    .btn{background:var(--accent);color:#fff;padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+    .btn.alt{background:#111827;color:#fff}
+    .btn.warn{background:var(--danger)}
+    .small{font-size:13px;color:var(--muted)}
+    input[type=file]{display:none}
+    .files-list{margin-top:12px;border-radius:8px;padding:8px;background:#fff;border:1px solid #eef2f7;max-height:260px;overflow:auto}
+    .file-item{display:flex;justify-content:space-between;align-items:center;padding:8px 6px;border-bottom:1px dashed #f1f5f9}
+    .file-item:last-child{border-bottom:none}
+    .controls{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+    .option{margin-top:12px;font-size:13px;color:var(--muted)}
+    footer{margin-top:16px;color:var(--muted);font-size:13px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  </style>
+
+  <!-- CDN libraries -->
+  <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">Pƒ</div>
+      <div>
+        <h1>PDFle — Hızlı PDF Dönüştürücü</h1>
+        <p class="lead">Resimlerden PDF oluştur, birden fazla PDF dosyasını birleştir. Tüm işlem tarayıcıda gerçekleşir — gizlilik ön planda.</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <div id="dropZone" class="box">
+          <strong>Dosyaları buraya sürükle veya ekle</strong>
+          <p class="small" style="margin-top:6px">JPEG/PNG resimler veya PDF dosyaları ekleyebilirsin.</p>
+          <div style="margin-top:10px">
+            <label for="fileInput" class="btn" style="cursor:pointer">Dosya Seç</label>
+            <input id="fileInput" type="file" multiple accept=".pdf,image/*">
+          </div>
+        </div>
+
+        <div class="files-list" id="filesList" aria-live="polite"></div>
+
+        <div class="controls">
+          <button id="toPdfBtn" class="btn">Resimleri PDF'e Çevir</button>
+          <button id="mergePdfBtn" class="btn" style="background:var(--success)">PDF'leri Birleştir</button>
+          <button id="clearBtn" class="btn" style="background:#6b7280">Temizle</button>
+        </div>
+
+        <div class="option">
+          <label class="small">Çıktı ayarları:</label>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap">
+            <div class="small">Sayfa boyutu:
+              <select id="pageSize" style="margin-left:6px;padding:6px;border-radius:8px;border:1px solid #e6eefc">
+                <option value="a4">A4 (210×297 mm)</option>
+                <option value="letter">Letter</option>
+                <option value="auto">Otomatik (resim boyutu)</option>
+              </select>
+            </div>
+            <div class="small">Resim kalite:
+              <input id="imageQuality" type="range" min="0.2" max="1" step="0.1" value="0.9" style="vertical-align:middle;margin-left:8px">
+              <span id="qualityLabel" class="small" style="margin-left:6px">0.9</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="box">
+          <h3 style="margin:0 0 8px">Talimat</h3>
+          <ol style="padding-left:18px;margin:0;color:#374151">
+            <li>Resim veya PDF dosyalarını ekle.</li>
+            <li>"Resimleri PDF'e Çevir" ile seçili resimleri tek PDF yap.</li>
+            <li>Birden fazla PDF eklersen "PDF'leri Birleştir" ile tek PDF al.</li>
+          </ol>
+          <hr style="margin:12px 0">
+          <div class="small">Not: Çok büyük dosyalar mobil tarayıcıda bellek sınırına takılabilir. Gizlilik için tüm veriler cihazınızda kalır.</div>
+        </div>
+
+        <div class="box" style="margin-top:12px">
+          <h3 style="margin:0 0 8px">Durum</h3>
+          <div id="resultArea" class="small">Henüz çıktı yok.</div>
+        </div>
+      </div>
+    </div>
+
+    <footer>© PDFle — Basit ve gizli PDF araçları.</footer>
+  </div>
+
+  <script>
+    const { jsPDF } = window.jspdf;
+    const filesInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const filesList = document.getElementById('filesList');
+    const toPdfBtn = document.getElementById('toPdfBtn');
+    const mergePdfBtn = document.getElementById('mergePdfBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const resultArea = document.getElementById('resultArea');
+    const pageSizeSelect = document.getElementById('pageSize');
+    const qualityRange = document.getElementById('imageQuality');
+    const qualityLabel = document.getElementById('qualityLabel');
+
+    let files = [];
+
+    function renderFiles(){
+      filesList.innerHTML = '';
+      if(files.length === 0){ filesList.innerHTML = '<div class="small">Henüz dosya yok.</div>'; return; }
+      files.forEach((f, idx) => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        const name = `${idx+1}. ${f.name}`;
+        const size = bytesToSize(f.size);
+        div.innerHTML = `<div style="max-width:72%"><strong style="display:block">${name}</strong><span class="small">${size} • ${f.type || 'unknown'}</span></div>
+                         <div style="display:flex;gap:8px;align-items:center">
+                           <button data-idx="${idx}" class="remove" style="background:${'#ff5a5f'};color:#fff;border:none;padding:6px 8px;border-radius:8px;cursor:pointer">Sil</button>
+                         </div>`;
+        filesList.appendChild(div);
+      });
+      document.querySelectorAll('.remove').forEach(b => b.onclick = e => {
+        const i = +e.target.dataset.idx;
+        files.splice(i,1);
+        renderFiles();
+      });
+    }
+
+    function bytesToSize(bytes){
+      const sizes = ['B','KB','MB','GB'];
+      if(bytes === 0) return '0 B';
+      const i = Math.floor(Math.log(bytes)/Math.log(1024));
+      return Math.round(bytes / Math.pow(1024,i) * 100)/100 + ' ' + sizes[i];
+    }
+
+    filesInput.addEventListener('change', (e) => {
+      const list = Array.from(e.target.files);
+      files = files.concat(list);
+      renderFiles();
+    });
+
+    ['dragenter','dragover'].forEach(ev => {
+      dropZone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropZone.style.borderColor = '#0b63ff'; });
+    });
+    ['dragleave','drop'].forEach(ev => {
+      dropZone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropZone.style.borderColor = '#e6eefc'; });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      const list = Array.from(e.dataTransfer.files || []);
+      files = files.concat(list);
+      renderFiles();
+    });
+
+    qualityRange.oninput = () => qualityLabel.textContent = qualityRange.value;
+
+    // Create PDF from images
+    toPdfBtn.addEventListener('click', async () => {
+      const imgFiles = files.filter(f => f.type && f.type.startsWith('image/'));
+      if(imgFiles.length === 0){ alert('Dönüştürmek için en az 1 resim ekle.'); return; }
+      resultArea.textContent = 'PDF oluşturuluyor...';
+      try{
+        let pdf = null;
+        for(let i=0;i<imgFiles.length;i++){
+          const f = imgFiles[i];
+          const dataUrl = await fileToDataUrl(f);
+          const img = await loadImage(dataUrl);
+          let pageWmm = 210, pageHmm = 297;
+          const format = pageSizeSelect.value;
+          if(format === 'letter'){ pageWmm = 216; pageHmm = 279; }
+          if(format === 'auto'){
+            pageWmm = Math.round((img.width / 96) * 25.4);
+            pageHmm = Math.round((img.height / 96) * 25.4);
+            // impose minimums/maximums
+            pageWmm = Math.max(80, Math.min(800, pageWmm));
+            pageHmm = Math.max(80, Math.min(1200, pageHmm));
+          }
+          // re-encode images to jpeg to control quality
+          const mime = dataUrl.substring(5, dataUrl.indexOf(';'));
+          const quality = parseFloat(qualityRange.value);
+          let imgForPdf = dataUrl;
+          if(mime === 'image/png' || mime.indexOf('jpeg') === -1){
+            imgForPdf = await convertPngToJpegDataUrl(dataUrl, quality);
+          } else {
+            imgForPdf = await reencodeJpeg(dataUrl, quality);
+          }
+          // create pdf or add page
+          if(!pdf){
+            pdf = new jsPDF({ unit:'mm', format:[pageWmm, pageHmm] });
+          } else {
+            pdf.addPage([pageWmm, pageHmm], 'portrait');
+          }
+          // calculate fit preserving aspect ratio
+          const margin = 10;
+          const maxW = pageWmm - margin*2;
+          const maxH = pageHmm - margin*2;
+          let imgWmm = (img.width / 96) * 25.4;
+          let imgHmm = (img.height / 96) * 25.4;
+          const ratio = Math.min(maxW / imgWmm, maxH / imgHmm, 1);
+          imgWmm = imgWmm * ratio;
+          imgHmm = imgHmm * ratio;
+          const x = (pageWmm - imgWmm) / 2;
+          const y = (pageHmm - imgHmm) / 2;
+          pdf.addImage(imgForPdf, 'JPEG', x, y, imgWmm, imgHmm);
+        }
+        const blob = pdf.output('blob');
+        downloadBlob(blob, 'pdfle_images_to_pdf.pdf');
+        resultArea.innerHTML = `Oluşturuldu — ${bytesToSize(blob.size)} indirildi.`;
+      } catch(err){
+        console.error(err);
+        alert('Bir hata oluştu: ' + (err.message || err));
+        resultArea.textContent = 'Hata: ' + (err.message || err);
+      }
+    });
+
+    // Merge PDFs using pdf-lib
+    mergePdfBtn.addEventListener('click', async () => {
+      const pdfFiles = files.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+      if(pdfFiles.length < 2){ alert('Birleştirmek için en az 2 PDF ekle.'); return; }
+      resultArea.textContent = 'PDFler birleştiriliyor...';
+      try {
+        const mergedPdf = await PDFLib.PDFDocument.create();
+        for(let i=0;i<pdfFiles.length;i++){
+          const f = pdfFiles[i];
+          const arr = await f.arrayBuffer();
+          const donorPdf = await PDFLib.PDFDocument.load(arr);
+          const copiedPages = await mergedPdf.copyPages(donorPdf, donorPdf.getPageIndices());
+          copiedPages.forEach((p) => mergedPdf.addPage(p));
+        }
+        const mergedBytes = await mergedPdf.save();
+        const blob = new Blob([mergedBytes], { type: 'application/pdf' });
+        downloadBlob(blob, 'pdfle_merged.pdf');
+        resultArea.innerHTML = `Birleştirildi — ${bytesToSize(blob.size)} indirildi.`;
+      } catch (err){
+        console.error(err);
+        alert('Bir hata oluştu: ' + (err.message || err));
+        resultArea.textContent = 'Hata: ' + (err.message || err);
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      files = [];
+      renderFiles();
+      resultArea.textContent = 'Temizlendi.';
+    });
+
+    // helpers
+    function fileToDataUrl(file){ return new Promise((res,rej)=> {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = rej;
+      fr.readAsDataURL(file);
+    })}
+
+    function loadImage(dataUrl){ return new Promise((res,rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = rej;
+      img.src = dataUrl;
+    })}
+
+    function downloadBlob(blob, filename){
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 1500);
+    }
+
+    async function convertPngToJpegDataUrl(pngDataUrl, quality=0.9){
+      const img = await loadImage(pngDataUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width; canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0);
+      return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    async function reencodeJpeg(jpegDataUrl, quality=0.9){
+      const img = await loadImage(jpegDataUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width; canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img,0,0);
+      return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    // initial
+    renderFiles();
+  </script>
+</body>
+</html>
